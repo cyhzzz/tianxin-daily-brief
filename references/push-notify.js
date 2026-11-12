@@ -50,10 +50,22 @@ function todayStr() {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
+/** CSS 安全压缩：仅折叠声明间空白（{}; 周围、逗号、冒号后空格），不动字符串与 calc/url。
+ *  用于把看板压回 pushplus 2 万字内，避免触发热点精简而丢正文；不影响 :root 变量解析。 */
+function compressCss(css) {
+  return css
+    .replace(/\s*([{};])\s*/g, "$1")
+    .replace(/\s*,\s*/g, ",")
+    .replace(/:\s+/g, ":");
+}
+
 function minify(html) {
   return html
     .replace(/<!--[\s\S]*?-->/g, "") // 去 HTML 注释（含 PUSH-TRIM 标记）
     .replace(/\/\*[\s\S]*?\*\//g, "") // 去 CSS 注释（2026-11-03：样式块注释 ~450 字符，曾把看板顶过 2 万字截断线，导致提示板块被整段切掉）
+    .replace(/<style[\s\S]*?<\/style>/gi, function (m) {
+      return "<style>" + compressCss(m.slice(7, -8)) + "</style>";
+    })
     .replace(/>\s+</g, "><")
     .replace(/\s{2,}/g, " ")
     .replace(/\n/g, "")
@@ -808,11 +820,14 @@ function shrinkHotspots(html, limit) {
   const m = html.match(/<section id="hotspots"[\s\S]*?<\/section>/i);
   if (!m) return html;
   const sec = m[0];
-  const news = matchBlocks(sec, "news");
-  if (news.length <= 1) return html;
-  const startIdx = sec.indexOf(news[0]);
-  const kept = news.slice(0, news.length - 1).join("");
-  const newSec = sec.slice(0, startIdx) + kept + "</section>";
+  // 取完整 <div class="news">…</div> 块（含标签），避免重拼时丢外层标签导致再抽取归零
+  const blocks = [];
+  const re = /<div class="news">[\s\S]*?<\/div>/gi;
+  let bm;
+  while ((bm = re.exec(sec))) blocks.push(bm[0]);
+  if (blocks.length <= 1) return html;
+  const lastIdx = sec.lastIndexOf(blocks[blocks.length - 1]);
+  const newSec = sec.slice(0, lastIdx) + "</section>";
   const out = html.slice(0, m.index) + newSec + html.slice(m.index + sec.length);
   if (out.length > limit) return shrinkHotspots(out, limit);
   return out;

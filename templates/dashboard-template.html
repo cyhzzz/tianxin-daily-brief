@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>天信每日情报看板 · {{DATE}}</title>
+  <title>天信每日日报 · {{DATE}}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
@@ -193,7 +193,7 @@
         <div class="brand-text">
           <p class="eyebrow">TIANXIN CPA · DAILY INTELLIGENCE</p>
           <h1 class="wordmark">天台天信会计师事务所</h1>
-          <p class="sub">每日行业与商机情报看板 · 县城所赋能与外联获客</p>
+          <p class="sub">每日行业与商机情报 · 县城所赋能与外联获客</p>
         </div>
       </div>
       <p class="date">{{DATE}}（{{WEEKDAY}}）· 数据抓取于当日</p>
@@ -215,7 +215,7 @@
       <p class="eyebrow-zh">Section 01</p>
       <div class="section-divider"></div>
       <h2 class="section-title">台州本地商机</h2>
-      <p class="section-note">重点关注天台县（本所驻地）。商机取近 7 天发布，近 2 天发布标 NEW、≤7 天截止标 急；已定标 / 已过投标截止的历史单不进看板。仅作情报提示，对外动作须经负责人（及事务所）人工复核。</p>
+      <p class="section-note">重点关注天台县（本所驻地）。商机取近 7 天发布，近 2 天发布标 NEW、≤7 天截止标 急；已定标 / 已过投标截止的历史单不进本日报。仅作情报提示，对外动作须经负责人（及事务所）人工复核。</p>
 
       <!-- 天台县专项：有单列条目；无单则写明"已核查哪几个入口、未检索到"，不得留空 -->
       <div class="tiantai-band">
@@ -258,7 +258,7 @@
     <div class="container">
       <p class="eyebrow-zh">Section 02</p>
       <div class="section-divider"></div>
-      <h2 class="section-title">行业热点<a class="src-link" href="https://hot.auditdog.cn/" target="_blank">审计热点站 ↗</a></h2>
+      <h2 class="section-title">行业热点<a class="src-link" href="https://hot.auditdog.cn/" target="_blank">审计行业资讯 ↗</a></h2>
       <p class="section-note">{{HOTSPOT_NOTE}}</p>
       <!-- 热点条目骨架（已固化，禁止增删字段）：每条 = 标题（旁带「源 ↗」）+ 消息本身 + 底部超链。
            「源 ↗」链到该条在审计热点站的条目页 https://hot.auditdog.cn/items/{id}——抓取时留存条目 URL，
@@ -296,7 +296,7 @@
         <img class="fb-logo" src="../assets/tianxin-logo.svg" alt="天台天信会计师事务所" style="width:60px;height:60px;box-sizing:border-box;padding:6px;background:#ffffff;object-fit:contain" />
         <p class="fb-title">天台天信会计师事务所 · TIANXIN CPA</p>
       </div>
-      <p>本看板由「天信每日日报」Skill 自动生成，数据来源于公开信源（审计热点站、浙江政府采购网、中国政府采购网、台州市公共资源交易浙里招标、台州市中介服务网、台州市阳光采购平台、天台县政府门户公共资源交易栏目与采购意向公开、天台县阳光招采平台、浙江省公共资源交易服务平台），抓取于 {{DATE}}。商机仅作情报提示，所有金额、截止时间与资质门槛以公告原文为准，严禁据此直接承诺投标；对外动作须经负责人（及事务所）人工复核。</p>
+      <p>本日报由「天信每日日报」Skill 自动生成，数据来源于公开信源（审计行业资讯、浙江政府采购网、中国政府采购网、台州市公共资源交易浙里招标、台州市中介服务网、台州市阳光采购平台、天台县政府门户公共资源交易栏目与采购意向公开、天台县阳光招采平台、浙江省公共资源交易服务平台），抓取于 {{DATE}}。商机仅作情报提示，所有金额、截止时间与资质门槛以公告原文为准，严禁据此直接承诺投标；对外动作须经负责人（及事务所）人工复核。</p>
       <p>参考知识库：<a href="https://ima.qq.com/wiki/?shareId=a47a4337b49dfdb1feba7a678e04603d780a02048a7130a429e60731978e4fcd" target="_blank" rel="noopener">信永中和智能专业知识库（公开，可智能问答/查文件）</a></p>
     </div>
   </footer>
