@@ -593,6 +593,19 @@ function buildWechatBoard(html, dateStr, plan) {
     href: (n.match(/<a class="c-link"[^>]*href="([^"]*)"/i) || [])[1] || "",
   }));
 
+  // 已终结线索（归档区）：2026-11-16 修复——归档区在板块一 </section> 之外，
+  // 不能像 cols 那样只从 oppSec 提取，须从全 html 抓 closed-band，否则服务号漏掉这几张卡片。
+  const closedBand = matchBlocks(html, "closed-band")[0] || "";
+  const closedItems = matchBlocks(closedBand, "closed-item")
+    .map((ci) => ({
+      title: textOf((ci.match(/<p class="closed-title"[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || ""),
+      meta: textOf((ci.match(/<p class="closed-meta"[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || ""),
+      note: textOf((ci.match(/<p class="closed-note"[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || ""),
+      href: (ci.match(/<a class="c-link"[^>]*href="([^"]*)"/i) || [])[1] || "",
+    }))
+    .filter((x) => x.title);
+  const closedHead = textOf((closedBand.match(/<p class="closed-head"[^>]*>([\s\S]*?)<\/p>/i) || [])[1] || "");
+
   const tipSec = (html.match(/<section id="tips"[^>]*>([\s\S]*?)<\/section>/i) || [])[1] || "";
   const tips = (tipSec.match(/<li[^>]*>[\s\S]*?<\/li>/gi) || []).map((li) =>
     richText((li.match(/<span class="t-body"[^>]*>([\s\S]*?)<\/span>/i) || [])[1] || li)
@@ -741,6 +754,32 @@ function buildWechatBoard(html, dateStr, plan) {
       T.push("</div>");
     });
   });
+
+  // 已终结线索（归档卡片）：与活单卡片同列在同板块，纯卡片结构。
+  if (closedItems.length) {
+    T.push('<div style="margin-top:18px">');
+    T.push(
+      '<div style="font-size:12.5px;font-weight:600;color:#6f6f6f;line-height:1.6;margin-bottom:10px">' +
+        esc(closedHead.replace(/^\[[^\]]*\]\s*/, "").trim() || "近期已终结线索（不计活单）") +
+        "</div>"
+    );
+    closedItems.forEach((ci) => {
+      T.push('<div style="border:1px dashed #D8D8D8;background:#FAFAFA;padding:11px 12px;margin-bottom:10px">');
+      T.push('<div style="font-size:13px;font-weight:600;color:#8a6d1f;line-height:1.5">' + esc(ci.title) + "</div>");
+      if (ci.meta)
+        T.push('<div style="font-size:11.5px;color:#6f6f6f;line-height:1.6;margin-top:5px">' + esc(ci.meta) + "</div>");
+      if (ci.note)
+        T.push('<div style="font-size:12px;color:#393939;line-height:1.7;margin-top:5px">' + esc(ci.note) + "</div>");
+      if (ci.href)
+        T.push(
+          '<div style="margin-top:6px"><a href="' +
+            esc(ci.href) +
+            '" style="color:#0F62FE;text-decoration:none;font-size:11.5px">查看原文 ↗</a></div>'
+        );
+      T.push("</div>");
+    });
+    T.push("</div>");
+  }
   T.push("</div>");
 
   // ── Section 02 热点 ──

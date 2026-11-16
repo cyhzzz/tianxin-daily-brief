@@ -266,25 +266,23 @@ if (cards.length) {
 if (cards.length && !hollow && !expiredBad && !intentBad)
   ok("商机核验门禁通过（无有效性证据不足卡片、无过期截止、无意向单标进行中）");
 
-// 5d) 触发门禁（2026-11-07 新增 · 硬 FAIL + 软 WARN）
-//     依据：SKILL.md「触发门禁」、references/招标商机处理规范.md §〇之二「触发门禁」小节。
-//     事故：2026-11-07 把 2024-11-29 发布、2026-12-31 期满、「期满前可随时申请加入」的
-//     临海开放式框架协议当成当日活单推送。它通过了 5c 有效性门禁（确实没死），但当天
-//     没有任何新事件——5c 只验「死没死」，5d 补「今天该不该报」。
-//     保守实现（避免误伤正常「即将开标 30 天内」单）：
-//       - 硬 FAIL：活单卡具「常驻开放式框架协议」特征 + 发布日距今 > 7 天 + 卡上无当日新事件说明；
-//       - 软 WARN：其它活单卡发布日距今 > 7 天（仅提醒人工确认，不阻断）；
-//       - 新一轮征集公告发布日在近 7 天内 → 发布日判据天然放行，不受影响。
+// 5d) 有效期门禁（2026-11-16 重构 · 原「触发门禁」按发布日拦截，已废弃）
+//     口径纠偏（负责人 2026-11-16）：日期判据的本意是「避免截止期已过（单子已失效）」，
+//     不是「避免发布期太早」。在「信源能正确及时采集」的前提下，一条商机只要仍在有效期内
+//     （截止/开标未过，或框架协议仍在协议期内可申请），发布日多早都不应被排除。
+//     事故复盘：旧逻辑用「发布日距今 > 7 天」硬杀常驻框架协议，导致仙居 2027-2028
+//     资产评估开放式框架协议（11-05 发布、协议期内可申请）在 11-16 被误排除；而临海
+//     （2024-11-29 发布、2026-12-31 期满）真正的问题从来不是「发布早」，是「协议已到期/
+//     无有效性证据却被当活单」。故门禁改为只拦「确实已失效」，不拦「发布日早」。
+//     - 硬 FAIL：活单卡标「协议期满日/有效期至」且该日期已早于今日（框架协议失效）；
+//       （一次性公告的「截止/开标」过期由 5c b) 负责，不重复）
+//     - 发布日仅作信息展示，不制造 FAIL/WARN。
 {
-  const FRESH_EVENT_RE = /变更公告|补充公告|澄清公告|重新招标|二次竞价|新一轮征集|本轮征集|重新发布|重新征集/;
-  const FRAMEWORK_RE = /框架协议/;
-  const OPEN_ENDED_RE = /开放式|期满前[^，。；]{0,12}随时|随时申请加入|可随时提交|随时提交加入|持续有效/;
-  let triggerBad = 0;
-  let staleLive = 0;
+  // 只认框架协议卡上明确写出的「协议期满/有效期至/期满日」实值；发布日、征集起始日不参与
+  const EXPIRY_RE = /(?:协议期满|有效期至|期满日|协议到期|协议期至)[^；;。|\d]{0,6}(\d{4})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})/g;
+  let expiredFramework = 0;
   cards.forEach((c) => {
-    // cards 的切分正则会一直吃到 </section> 前，c 可能吞入卡外的 section-note /
-    // closed-band（含「框架协议」等字样）；若用整段 c 判特征，会把普通招标单误判为
-    // 常驻框架协议。故把特征/发布日/新事件的判据严格限定在卡片自身（截到 c-link 为止）。
+    // 判据严格限定在卡片自身（截到 c-link 为止），避免吞入卡外的归档区文本
     const cut = c.indexOf('class="c-link"');
     const core = cut > 0 ? c.slice(0, cut) : c.slice(0, 1500);
     const title = ((core.match(/<h4 class="c-title"[^>]*>([\s\S]*?)<\/h4>/) || [])[1] || "")
@@ -294,28 +292,21 @@ if (cards.length && !hollow && !expiredBad && !intentBad)
     const txt = core.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     const isLive = /进行中|报名中|有效/.test(tags) || /进行中|报名中/.test(txt);
     if (!isLive) return;
-    const pm = txt.match(/发布[^0-9]{0,6}(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (!pm) return; // 发布日未披露/取不到 → 跳过，不制造新 FAIL
-    const pub = new Date(+pm[1], +pm[2] - 1, +pm[3]);
     const today0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const ageDays = Math.round((today0 - pub) / 86400000);
-    if (ageDays <= 7) return; // 近 7 天发布（含新一轮征集公告发布当日），触发门禁天然通过
-    if (FRESH_EVENT_RE.test(core)) return; // 卡上注明当日新状态事件，放行
-    const pubStr = pm[1] + "-" + p(+pm[2]) + "-" + p(+pm[3]);
-    const isOpenFramework = FRAMEWORK_RE.test(txt) && OPEN_ENDED_RE.test(txt);
-    if (isOpenFramework) {
-      triggerBad++;
-      fails.push(
-        "商机「" + title + "」为常驻型开放式框架协议，发布日 " + pubStr + " 距今 " + ageDays +
-        " 天，当日无新征集/变更事件——不得计为当日活单（触发门禁，见 §〇之二；若确为新一轮征集请把发布日更新为今日）"
-      );
-    } else {
-      staleLive++;
+    let em;
+    while ((em = EXPIRY_RE.exec(txt))) {
+      const expiry = new Date(+em[1], +em[2] - 1, +em[3]);
+      if (expiry < today0) {
+        expiredFramework++;
+        fails.push(
+          "商机「" + title + "」标进行中/有效，但协议期满日 " + em[1] + "-" + p(+em[2]) + "-" + p(+em[3]) +
+          " 已早于今日（" + TODAY + "）——协议已失效不得计活单（有效期门禁）"
+        );
+        break;
+      }
     }
   });
-  if (staleLive)
-    warns.push("有 " + staleLive + " 张活单卡发布日距今 > 7 天且卡上未见当日新事件说明，请确认是否应按「近 7 天发布」剔除（触发门禁，仅提醒）");
-  if (!triggerBad) ok("触发门禁通过（无常驻框架协议在无当日事件时被计为活单）");
+  if (!expiredFramework) ok("有效期门禁通过（无协议期满已过的活单；发布日早不再作为排除理由）");
 }
 
 // 6) 服务号看板可生成（全内联、单列、无 style、无换行、三板块齐全）//    依赖 push-notify.js 导出的 wechatBoard；它若被改坏，微信通道会推不出内容
