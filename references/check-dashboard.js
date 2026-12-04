@@ -263,8 +263,29 @@ if (cards.length) {
   if (verifiedCount === 0 || pendingCount > cardCount * 2 / 3)
     warns.push("核验率偏低（✔核验 " + verifiedCount + " / 待核 " + pendingCount + " / 共 " + cardCount + " 卡），检查抓取链路（仅提醒不拦截）");
 }
-if (cards.length && !hollow && !expiredBad && !intentBad)
-  ok("商机核验门禁通过（无有效性证据不足卡片、无过期截止、无意向单标进行中）");
+// 5c-2) 天台县卡片化门禁（2026-12-04 新增）：本县有效/待核商机必须为 .card，
+//       不得塞进 .tt-item 简略条目逃避核验/有效期门禁（历史日报也看不到字段）。
+//       规则：.tt-item 只允许出现「无实质商机说明 / 已截止剔除留痕」。只扫 kicker 与标题行
+//       （活单的形态标志写在标题；正文里解释「此前误挂待核」属留痕说明，不命中）。
+//       标题行不得含「报名中/进行中/有效/✔核验/待核/🔶/✅/评分/可独立投」等活单或四步加工标记。
+const ttBandFull = (oppSec.match(/<div class="tiantai-band"[\s\S]*?(?=<div class="board"|$)/) || [])[0] || "";
+const ttItemBlocks = ttBandFull.match(/<div class="tt-item"[\s\S]*?(?=<div class="tt-item"|<\/div>\s*<\/div>|<\/section>|$)/g) || [];
+let ttBad = 0;
+ttItemBlocks.forEach((blk) => {
+  const head = ((blk.match(/<div class="tt-kicker"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || "")
+    + " " + ((blk.match(/<h4 class="tt-h"[^>]*>([\s\S]*?)<\/h4>/i) || [])[1] || "");
+  const t = head.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  if (/报名中|进行中|✔核验|有效|待核|🔶|✅|⚪|评分|可独立投|需联合/.test(t)) {
+    ttBad++;
+    fails.push("天台县 .tt-item 标题含活单/四步加工标记（" + t.slice(0, 40) + "…）——本县实商机必须做成 .card，不得用简略条目承载");
+  }
+});
+const ttColCards = (ttBandFull.match(/<div class="col tiantai"/g) || []).length;
+if (ttItemBlocks.length === 0 || ttBad === 0)
+  ok("天台县卡片化门禁通过（tt-item 仅留结论/剔除归档，无活单或加工标记混入）");
+
+if (cards.length && !hollow && !expiredBad && !intentBad && ttBad === 0)
+  ok("商机核验门禁通过（无有效性证据不足卡片、无过期截止、无意向单标进行中、天台实商机已卡片化）");
 
 // 5d) 有效期门禁（2026-11-16 重构 · 原「触发门禁」按发布日拦截，已废弃）
 //     口径纠偏（负责人 2026-11-16）：日期判据的本意是「避免截止期已过（单子已失效）」，

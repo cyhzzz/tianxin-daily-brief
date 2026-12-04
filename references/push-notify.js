@@ -530,7 +530,14 @@ function tagObjs(frag) {
  *        followLen/relLen：0=整段省略；>=9999 视为不截断。hotN：0=整个热点区省略
  */
 function buildWechatBoard(html, dateStr, plan) {
-  const P = Object.assign({ followLen: 9999, relLen: 9999, hotN: 99 }, plan || {});
+  // 2026-12-01：新增两档压缩维度，解决「6 卡 × 多行 meta 表格」把服务号看板顶过 2 万字、
+  // 导致末段「今日提示」被硬切掉的问题。旧调用不传这两项，行为完全不变（向后兼容）。
+  //   compactMeta=true：meta 由 <table><tr><td> 逐行内联样式，改为一段「键：值；键：值」文本，省约 5k 字符；
+  //   cardN：商机卡最多展示 N 张（其余以「余 N 条见邮件完整版」提示），保 01/02/03 三段齐全。
+  const P = Object.assign(
+    { followLen: 9999, relLen: 9999, hotN: 99, compactMeta: false, cardN: 999 },
+    plan || {}
+  );
   html = String(html || "").replace(/<!--[\s\S]*?-->/g, "");
   const clip = (s, n) => {
     s = String(s || "");
@@ -711,13 +718,18 @@ function buildWechatBoard(html, dateStr, plan) {
   if (!cols.length) {
     T.push('<div style="border:1px solid #E4E4E4;padding:12px;margin-top:12px;font-size:13px;color:#6f6f6f">近 7 天未检索到进行中的相关采购。</div>');
   }
+  const totalCards = cols.reduce((s, c) => s + c.cards.length, 0);
+  let shownCards = 0;
   cols.forEach((col) => {
     if (col.head) T.push('<div style="font-size:12px;color:#525252;line-height:1.6;margin:16px 0 8px">' + esc(col.head) + "</div>");
     col.cards.forEach((c) => {
+      if (shownCards >= P.cardN) return; // 收缩档：超出展示上限的商机卡不渲染
+      shownCards++;
       const cut = c.indexOf('<dl class="meta"');
       const title = textOf((c.match(/<h4 class="c-title"[^>]*>([\s\S]*?)<\/h4>/i) || [])[1] || "");
       const topTags = tagObjs(cut > 0 ? c.slice(0, cut) : "");
-      const meta = metaPairs(c)
+      const metaPairsArr = metaPairs(c);
+      const meta = metaPairsArr
         .map(
           ([k, v]) =>
             '<tr><td style="width:64px;padding:3px 8px 3px 0;color:#6f6f6f;font-size:12px;line-height:1.65;vertical-align:top;white-space:nowrap">' +
@@ -727,6 +739,11 @@ function buildWechatBoard(html, dateStr, plan) {
             "</td></tr>"
         )
         .join("");
+      // 收缩档 compactMeta：meta 压成一段纯文本，避免 <table><tr><td> 的内联样式撑爆 2 万字
+      const metaCompact = P.compactMeta && metaPairsArr.length
+        ? '<div style="margin-top:6px;font-size:12px;color:#393939;line-height:1.7">' +
+          metaPairsArr.map(([k, v]) => esc(k) + "：" + esc(v)).join("；") + "</div>"
+        : "";
       const bottomTags = tagObjs(cut > 0 ? c.slice(cut) : c);
       const follow = textOf((c.match(/<div class="follow"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || "").replace(
         /^跟进[：:]\s*/,
@@ -736,7 +753,8 @@ function buildWechatBoard(html, dateStr, plan) {
       T.push('<div style="border:1px solid #D8D8D8;background:#ffffff;padding:12px;margin-bottom:10px">');
       T.push('<div style="font-size:15px;font-weight:600;color:#1a1a1a;line-height:1.5">' + esc(title) + "</div>");
       if (topTags) T.push('<div style="margin-top:8px">' + topTags + "</div>");
-      if (meta) T.push('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin-top:8px">' + meta + "</table>");
+      if (metaCompact) T.push(metaCompact);
+      else if (meta) T.push('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin-top:8px">' + meta + "</table>");
       if (bottomTags) T.push('<div style="margin-top:8px">' + bottomTags + "</div>");
       if (P.followLen && follow)
         T.push(
@@ -754,6 +772,12 @@ function buildWechatBoard(html, dateStr, plan) {
       T.push("</div>");
     });
   });
+  if (shownCards < totalCards)
+    T.push(
+      '<div style="padding:10px 0;font-size:12px;color:#8a8a8a">余 ' +
+        (totalCards - shownCards) +
+        " 条商机见邮件完整版。</div>"
+    );
 
   // 已终结线索（归档卡片）：与活单卡片同列在同板块，纯卡片结构。
   if (closedItems.length) {
@@ -841,6 +865,11 @@ function wechatBoard(html, dateStr) {
     { followLen: 0, relLen: 80, hotN: 5 },
     { followLen: 0, relLen: 0, hotN: 4 },
     { followLen: 0, relLen: 0, hotN: 2 },
+    // 2026-12-01 新增：仅收缩正文/热点不够（6 卡的 meta 表格独占 ~1.7 万字），
+    // 后续档把 meta 表格压成文本、必要时限量展示商机，确保 01/02/03 三段都能完整留在 2 万字内。
+    { followLen: 0, relLen: 0, hotN: 2, compactMeta: true },
+    { followLen: 0, relLen: 0, hotN: 2, compactMeta: true, cardN: 4 },
+    { followLen: 0, relLen: 0, hotN: 1, compactMeta: true, cardN: 3 },
   ];
   let last = "";
   for (let i = 0; i < plans.length; i++) {
